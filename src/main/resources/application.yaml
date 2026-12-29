@@ -50,6 +50,9 @@ management:
       show-details: when-authorized
 
 app:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration: ${JWT_EXPIRATION:86400000}
   security:
     jwt:
       secret: ${JWT_SECRET}
