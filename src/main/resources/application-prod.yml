@@ -3,7 +3,7 @@ spring:
     activate:
       on-profile: prod
   datasource:
-    url: jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/${DB_NAME}?sslmode=require
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/${DB_NAME:postgres}?sslmode=require&prepareThreshold=0
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
@@ -11,6 +11,10 @@ spring:
     show-sql: false
   flyway:
     baseline-on-migrate: true
+
+server:
+  port: ${PORT:80}
+
 supabase:
   s3:
     endpoint-url: https://herjbucvadcvweeeknpx.storage.supabase.co/storage/v1/s3
@@ -18,8 +22,10 @@ supabase:
     access-key: ${SUPABASE_S3_ACCESS_KEY}
     secret-key: ${SUPABASE_S3_SECRET_KEY}
     bucket-name: sysgs-storage
-cors:
-  allowed-origins: ${CORS_ALLOWED_ORIGINS:https://sysgs-ui-gusv-4cbcgce6k-itcorp1.vercel.app}
+
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:https://sysgs-ui-gusv-4cbcgce6k-itcorp1.vercel.app}
 
 logging:
   level:
