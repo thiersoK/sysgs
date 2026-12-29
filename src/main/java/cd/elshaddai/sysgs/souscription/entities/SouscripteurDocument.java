@@ -6,14 +6,15 @@ import lombok.*;
 
 import java.util.UUID;
 
-@Entity
-@Table(name = "cli_souscripteur_document")
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
-public class SouscripteurDocument extends BaseEntity {
+//@Entity
+//@Table(name = "cli_souscripteur_document")
+//@Getter
+//@Setter
+//@NoArgsConstructor
+//@AllArgsConstructor
+//@Builder
+public class SouscripteurDocument //extends BaseEntity
+{
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
