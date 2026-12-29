@@ -1,0 +1,25 @@
+spring:
+  config:
+    activate:
+      on-profile: prod
+  jpa:
+    show-sql: false
+  flyway:
+    baseline-on-migrate: true
+supabase:
+  s3:
+    endpoint-url: https://herjbucvadcvweeeknpx.storage.supabase.co/storage/v1/s3
+    region: ${SUPABASE_S3_REGION:eu-west-1}
+    access-key: ${SUPABASE_S3_ACCESS_KEY}
+    secret-key: ${SUPABASE_S3_SECRET_KEY}
+    bucket-name: sysgs-storage
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:https://sysgs-ui-gusv-4cbcgce6k-itcorp1.vercel.app}
+  
+
+logging:
+  level:
+    root: WARN
+    cd.elshaddai.sysgs: INFO
+
+
