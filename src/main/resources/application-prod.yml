@@ -26,6 +26,23 @@ supabase:
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:https://sysgs-ui-gusv-4cbcgce6k-itcorp1.vercel.app}
+    allowed-methods:
+      - "GET"
+      - "POST"
+      - "PUT"
+      - "PATCH"
+      - "DELETE"
+      - "OPTIONS"
+    allowed-headers:
+      - "Authorization"
+      - "Content-Type"
+      - "Accept"
+      - "Origin"
+      - "X-Requested-With"
+    exposed-headers:
+      - "Content-Disposition"
+    allow-credentials: false
+    max-age-seconds: 3600
 
 logging:
   level:
