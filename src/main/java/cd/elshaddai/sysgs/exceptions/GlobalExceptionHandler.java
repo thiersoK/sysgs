@@ -10,11 +10,10 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-
-import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.ArrayList;
@@ -57,6 +56,45 @@ public class GlobalExceptionHandler {
                 .build();
 
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResourceFoundException(
+            final NoResourceFoundException ex,
+            final HttpServletRequest request
+    ) {
+        final String uri = request.getRequestURI();
+        if ("/favicon.ico".equals(uri) || "/favicon.png".equals(uri)) {
+            log.debug("Static icon not found on {}", uri);
+        } else {
+            log.warn("Static resource not found on {}", uri);
+        }
+
+        final ErrorResponse errorResponse = ErrorResponse.builder()
+                .status(HttpStatus.NOT_FOUND.value())
+                .code("NOT_FOUND")
+                .message("Ressource introuvable.")
+                .path(uri)
+                .build();
+
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMethodNotSupported(
+            final HttpRequestMethodNotSupportedException ex,
+            final HttpServletRequest request
+    ) {
+        log.warn("Method {} not supported on {}", ex.getMethod(), request.getRequestURI());
+
+        final ErrorResponse errorResponse = ErrorResponse.builder()
+                .status(HttpStatus.METHOD_NOT_ALLOWED.value())
+                .code("METHOD_NOT_ALLOWED")
+                .message("Méthode HTTP non autorisée.")
+                .path(request.getRequestURI())
+                .build();
+
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(errorResponse);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -116,7 +154,9 @@ public class GlobalExceptionHandler {
             final DataIntegrityViolationException ex,
             final HttpServletRequest request
     ) {
-        log.error("Database Integrity Error on {}: {}", request.getRequestURI(), ex.getMostSpecificCause().getMessage());
+        final Throwable cause = ex.getMostSpecificCause();
+        final String causeMessage = cause != null ? cause.getMessage() : ex.getMessage();
+        log.error("Database Integrity Error on {}: {}", request.getRequestURI(), causeMessage);
 
         final ErrorResponse errorResponse = ErrorResponse.builder()
                 .status(HttpStatus.CONFLICT.value())
@@ -143,45 +183,6 @@ public class GlobalExceptionHandler {
                 .build();
 
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(errorResponse);
-    }
-
-    @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<ErrorResponse> handleNoResourceFoundException(
-            final NoResourceFoundException ex,
-            final HttpServletRequest request
-    ) {
-        final String uri = request.getRequestURI();
-        if ("/favicon.ico".equals(uri) || "/favicon.png".equals(uri)) {
-            log.debug("Static icon not found on {}", uri);
-        } else {
-            log.warn("Static resource not found on {}", uri);
-        }
-
-        final ErrorResponse errorResponse = ErrorResponse.builder()
-                .status(HttpStatus.NOT_FOUND.value())
-                .code("NOT_FOUND")
-                .message("Ressource introuvable.")
-                .path(uri)
-                .build();
-
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
-    }
-
-    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    public ResponseEntity<ErrorResponse> handleMethodNotSupported(
-            final HttpRequestMethodNotSupportedException ex,
-            final HttpServletRequest request
-    ) {
-        log.warn("Method {} not supported on {}", ex.getMethod(), request.getRequestURI());
-
-        final ErrorResponse errorResponse = ErrorResponse.builder()
-                .status(HttpStatus.METHOD_NOT_ALLOWED.value())
-                .code("METHOD_NOT_ALLOWED")
-                .message("Méthode HTTP non autorisée.")
-                .path(request.getRequestURI())
-                .build();
-
-        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(errorResponse);
     }
 
     @ExceptionHandler(Exception.class)
