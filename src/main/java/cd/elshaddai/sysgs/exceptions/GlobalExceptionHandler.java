@@ -146,7 +146,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<ErrorResponse> handleNoResourceFoundException(
+    public ResponseEntity<ErrorResponse> handleNoResourceFoundException( 
             final NoResourceFoundException ex,
             final HttpServletRequest request
     ) {
