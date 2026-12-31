@@ -22,14 +22,14 @@ public class PermissionController {
     private final PermissionService permissionService;
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMINISTRATEUR','ADMINISTRATEUR_SYSTEME') or hasAuthority('CREATE_PERMISSION')")
+    @PreAuthorize("hasRole('ADMINISTRATEUR') or hasAuthority('CREATE_PERMISSION')")
     public ResponseEntity<PermissionResponse> createPermission(@Valid @RequestBody PermissionCreateRequest request) {
         PermissionResponse response = permissionService.createPermission(request);
         return new ResponseEntity<>(response, HttpStatus.CREATED);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAuthority('UPDATE_PERMISSION')")
+    @PreAuthorize("hasRole('ADMINISTRATEUR') or hasAuthority('UPDATE_PERMISSION')")
     public ResponseEntity<PermissionResponse> updatePermission(@PathVariable UUID id, @Valid @RequestBody PermissionUpdateRequest request) {
         PermissionResponse response = permissionService.updatePermission(id, request);
         return ResponseEntity.ok(response);
@@ -42,13 +42,13 @@ public class PermissionController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAuthority('READ_PERMISSION')")
+    @PreAuthorize("hasRole('ADMINISTRATEUR') or hasAuthority('READ_PERMISSION')")
     public ResponseEntity<List<PermissionResponse>> getAllPermissions() {
         return ResponseEntity.ok(permissionService.getAllPermissions());
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAuthority('DELETE_PERMISSION')")
+    @PreAuthorize("hasRole('ADMINISTRATEUR') or hasAuthority('DELETE_PERMISSION')")
     public ResponseEntity<Void> deletePermission(@PathVariable UUID id) {
         permissionService.deletePermission(id);
         return ResponseEntity.noContent().build();
