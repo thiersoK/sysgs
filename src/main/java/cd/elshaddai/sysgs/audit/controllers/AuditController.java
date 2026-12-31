@@ -25,7 +25,8 @@ public class AuditController {
     private final AuditTrailRepository auditTrailRepository;
 
     @GetMapping
-    @PreAuthorize("hasAuthority('READ_AUDIT') or hasRole('ADMINISTRATEUR')")
+    //@PreAuthorize("hasAuthority('READ_AUDIT') or hasRole('ADMINISTRATEUR')")
+    @PreAuthorize("hasAnyAuthority('READ_AUDIT_TRAIL', 'ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Consulter le journal d'audit avec pagination et filtres")
     public ResponseEntity<ApiResponse<Page<AuditTrail>>> getAuditLogs(
             @RequestParam(required = false) String username,
