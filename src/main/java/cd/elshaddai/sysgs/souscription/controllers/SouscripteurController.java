@@ -143,11 +143,13 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -167,7 +169,13 @@ public class SouscripteurController {
     @PostMapping
     @PreAuthorize("hasAuthority('CREATE_SOUSCRIPTEUR')")
     @Operation(summary = "Créer un souscripteur", description = "Permet de créer un souscripteur (Personne physique ou morale)")
-    public ResponseEntity<ApiResponse<SouscripteurResponse>> createSouscripteur(@Valid @RequestBody SouscripteurCreateRequest request) {
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Souscripteur créé"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Données invalides ou doublon"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Accès refusé")
+    })
+    public ResponseEntity<ApiResponse<SouscripteurResponse>> createSouscripteur(
+            @Valid @RequestBody SouscripteurCreateRequest request) {
         SouscripteurResponse response = souscripteurService.createSouscripteur(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(response, "Souscripteur créé avec succès"));
@@ -206,7 +214,8 @@ public class SouscripteurController {
             )
     })
     public ResponseEntity<ApiResponse<PageResponse<SouscripteurResponse>>> getAllSouscripteurs(
-            @Parameter(hidden = true) @PageableDefault(size = 20, sort = "createdAt") Pageable pageable,
+            @Parameter(hidden = true)
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
             @RequestParam(defaultValue = "false") boolean includeArchived) {
         Page<SouscripteurResponse> response = souscripteurService.getAllSouscripteurs(pageable, includeArchived);
         return ResponseEntity.ok(ApiResponse.success(PageResponse.from(response), "Liste des souscripteurs récupérée"));
@@ -215,6 +224,10 @@ public class SouscripteurController {
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('READ_SOUSCRIPTEUR')")
     @Operation(summary = "Obtenir un souscripteur par ID", description = "Retourne les détails d'un souscripteur à partir de son identifiant UUID")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Souscripteur trouvé"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Souscripteur introuvable")
+    })
     public ResponseEntity<ApiResponse<SouscripteurResponse>> getSouscripteurById(@PathVariable UUID id) {
         SouscripteurResponse response = souscripteurService.getSouscripteurById(id);
         return ResponseEntity.ok(ApiResponse.success(response, "Détails du souscripteur"));
@@ -223,6 +236,11 @@ public class SouscripteurController {
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('UPDATE_SOUSCRIPTEUR')")
     @Operation(summary = "Modifier un souscripteur", description = "Met à jour les informations et ayants droit d'un souscripteur")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Souscripteur mis à jour"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Erreur de validation ou règle métier"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Souscripteur introuvable")
+    })
     public ResponseEntity<ApiResponse<SouscripteurResponse>> updateSouscripteur(
             @PathVariable UUID id,
             @Valid @RequestBody SouscripteurUpdateRequest request) {
@@ -231,7 +249,7 @@ public class SouscripteurController {
     }
 
     @PutMapping("/{id}/archive")
-    @PreAuthorize("hasAuthority('DELETE_SOUSCRIPTEUR')")
+    @PreAuthorize("hasAnyAuthority('ARCHIVE_SOUSCRIPTEUR', 'UPDATE_SOUSCRIPTEUR', 'DELETE_SOUSCRIPTEUR')")
     @Operation(
             summary = "Archiver logiquement un souscripteur",
             description = "Désactive/archive la fiche souscripteur sans la supprimer physiquement afin de préserver l'historique et la traçabilité."
@@ -244,7 +262,7 @@ public class SouscripteurController {
     }
 
     @PutMapping("/{id}/unarchive")
-    @PreAuthorize("hasAuthority('DELETE_SOUSCRIPTEUR')")
+    @PreAuthorize("hasAnyAuthority('ARCHIVE_SOUSCRIPTEUR', 'UPDATE_SOUSCRIPTEUR', 'DELETE_SOUSCRIPTEUR')")
     @Operation(
             summary = "Réactiver un souscripteur archivé",
             description = "Restaure une fiche souscripteur archivée."

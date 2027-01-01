@@ -1,7 +1,7 @@
 package cd.elshaddai.sysgs.user.mappers;
 
-import cd.elshaddai.sysgs.user.entities.Permission;
 import cd.elshaddai.sysgs.user.dtos.responses.PermissionResponse;
+import cd.elshaddai.sysgs.user.entities.Permission;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;

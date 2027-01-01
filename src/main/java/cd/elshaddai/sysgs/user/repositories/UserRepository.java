@@ -1,14 +1,14 @@
 package cd.elshaddai.sysgs.user.repositories; // Package pour le repository des utilisateurs
 
-import cd.elshaddai.sysgs.user.entities.User; // Importation de l'entité User
-import cd.elshaddai.sysgs.user.enums.UserStatus; // Importation de l'enum UserStatus
-import org.springframework.data.domain.Page; // Objet de page pour la pagination
-import org.springframework.data.domain.Pageable; // Paramètres de pagination
-import org.springframework.data.jpa.repository.JpaRepository; // Interface standard JpaRepository
-import org.springframework.stereotype.Repository; // Annotation Repository
+import cd.elshaddai.sysgs.user.entities.User;
+import cd.elshaddai.sysgs.user.enums.UserStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
-import java.util.Optional; // Optionnel
-import java.util.UUID; // Identifiant UUID
+import java.util.Optional;
+import java.util.UUID;
 
 @Repository // Déclare ce composant comme étant un Repository Spring Data JPA
 public interface UserRepository extends JpaRepository<User, UUID> { // Dépôt d'accès aux utilisateurs avec pagination et specifications

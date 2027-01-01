@@ -89,13 +89,13 @@
 package cd.elshaddai.sysgs.user.entities; // Declaration du package pour la classe entite Utilisateur
 
 import cd.elshaddai.sysgs.user.enums.UserStatus;
-import jakarta.persistence.*; // Importation des annotations standards JPA pour la persistance
-import lombok.*;               // Importation de Lombok pour la generation des accesseurs
+import jakarta.persistence.*;
+import lombok.*;
 
 import java.time.Instant;
-import java.util.HashSet;     // Importation de la classe de structure de donnees HashSet
-import java.util.Set;         // Importation de l'interface Set
-import java.util.UUID;        // Importation du type UUID pour identifiant unique
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 @Entity                        // Annotation specifiant que la classe represente une table JPA
 @Table(name = "sys_user")         // Declaration du nom de la table en base de donnees

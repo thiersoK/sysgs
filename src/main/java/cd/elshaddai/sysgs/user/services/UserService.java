@@ -1,16 +1,16 @@
 package cd.elshaddai.sysgs.user.services; // Package de définition des services utilisateurs
 
 import cd.elshaddai.sysgs.user.dtos.requests.ChangePasswordRequest;
-import cd.elshaddai.sysgs.user.enums.UserStatus; // Statut de l'utilisateur
-import cd.elshaddai.sysgs.user.dtos.responses.RoleResponse; // DTO de réponse des rôles
-import cd.elshaddai.sysgs.user.dtos.requests.UserCreateRequest; // DTO de demande de création d'utilisateur
-import cd.elshaddai.sysgs.user.dtos.responses.UserResponse; // DTO de réponse utilisateur
-import cd.elshaddai.sysgs.user.dtos.requests.UserUpdateRequest; // DTO de demande de mise à jour d'utilisateur
-import org.springframework.data.domain.Page; // Objet de pagination Spring Data
-import org.springframework.data.domain.Pageable; // Paramètres de pagination
+import cd.elshaddai.sysgs.user.dtos.requests.UserCreateRequest;
+import cd.elshaddai.sysgs.user.dtos.requests.UserUpdateRequest;
+import cd.elshaddai.sysgs.user.dtos.responses.RoleResponse;
+import cd.elshaddai.sysgs.user.dtos.responses.UserResponse;
+import cd.elshaddai.sysgs.user.enums.UserStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
-import java.util.List; // Collection List
-import java.util.UUID; // Type d'identifiant unique
+import java.util.List;
+import java.util.UUID;
 
 public interface UserService { // Interface de contrat du service de gestion des utilisateurs
 

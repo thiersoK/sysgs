@@ -1,12 +1,12 @@
 package cd.elshaddai.sysgs.user.dtos.responses; // Package DTO utilisateur
 
-import lombok.AllArgsConstructor; // Constructeur complet
-import lombok.Builder; // Pattern builder
-import lombok.Data; // Accesseurs
-import lombok.NoArgsConstructor; // Constructeur sans arguments
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
-import java.util.Set; // Ensemble Set
-import java.util.UUID; // Type UUID
+import java.util.Set;
+import java.util.UUID;
 
 @Data // Génère les getters/setters/equals/hashCode
 @Builder // Pattern builder Lombok

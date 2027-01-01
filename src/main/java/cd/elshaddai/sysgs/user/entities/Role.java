@@ -1,11 +1,11 @@
 package cd.elshaddai.sysgs.user.entities; // Declaration du package du domaine utilisateur
 
-import jakarta.persistence.*; // Importation des annotations Jakarta Persistence pour le mapping ORM
-import lombok.*;               // Importation des annotations Lombok pour reduire le code repetitif
+import jakarta.persistence.*;
+import lombok.*;
 
-import java.util.HashSet;     // Importation de la classe HashSet pour les collections
-import java.util.Set;         // Importation de l'interface Set pour definir les ensembles non donnes en double
-import java.util.UUID;        // Importation du type UUID
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 @Entity                        // Annotation declarant cette classe comme entite JPA
 @Table(name = "sys_role")         // Precision du nom de la table en base de donnees

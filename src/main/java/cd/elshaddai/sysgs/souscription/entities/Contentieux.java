@@ -7,6 +7,7 @@ import cd.elshaddai.sysgs.souscription.enums.TypeContentieux;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+
 import java.time.LocalDate;
 import java.util.UUID;
 

@@ -14,7 +14,10 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.util.UUID;
@@ -64,7 +67,7 @@ public class ReportingController {
     }
 
     @GetMapping("/ventes/pdf")
-    @PreAuthorize("hasAuthority('READ_REPORT') or hasRole('ADMINISTRATEUR')")
+    @PreAuthorize("hasAuthority('READ_REPORT') or hasAuthority('EXPORT_REPORT') or hasRole('ADMINISTRATEUR')")
     @Operation(summary = "Télécharger le rapport de synthèse des ventes au format PDF")
     public ResponseEntity<byte[]> exportVentesPdf() {
         byte[] pdfBytes = reportingPdfService.genererRapportVentesPdf();

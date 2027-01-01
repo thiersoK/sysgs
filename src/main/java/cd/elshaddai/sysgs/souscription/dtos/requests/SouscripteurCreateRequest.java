@@ -2,7 +2,10 @@ package cd.elshaddai.sysgs.souscription.dtos.requests;
 
 import cd.elshaddai.sysgs.souscription.enums.TypePieceIdentite;
 import cd.elshaddai.sysgs.souscription.enums.TypeSouscripteur;
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
 import java.time.LocalDate;

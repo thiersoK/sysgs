@@ -268,6 +268,7 @@ import java.util.stream.Collectors;
 public class SouscripteurService {
 
     public static final String DOCUMENT_ENTITY_TYPE = "SOUSCRIPTEUR";
+    private static final BigDecimal MAX_AYANTS_DROIT_PART = BigDecimal.valueOf(100);
 
     private final SouscripteurRepository souscripteurRepository;
     private final DossierSouscriptionRepository dossierSouscriptionRepository;
@@ -276,12 +277,16 @@ public class SouscripteurService {
     @Transactional
     @Auditable(action = "CREATE", entite = "Souscripteur")
     public SouscripteurResponse createSouscripteur(SouscripteurCreateRequest request) {
-        String telephone = normalizeRequired(request.getTelephone());
+        String telephone = normalizeRequired(request.getTelephone(), "Le numéro de téléphone est obligatoire.");
         if (souscripteurRepository.existsByTelephone(telephone)) {
             throw new DuplicateResourceException("Un souscripteur existe déjà avec ce numéro de téléphone.");
         }
 
         TypeSouscripteur type = request.getTypeSouscripteur();
+        if (type == null) {
+            throw new BusinessException("Le type de souscripteur est obligatoire.");
+        }
+
         boolean isMorale = type == TypeSouscripteur.PERSONNE_MORALE;
 
         String nom = !isMorale ? normalizeNullable(request.getNom()) : null;
@@ -293,6 +298,8 @@ public class SouscripteurService {
         }
 
         String matricule = matriculeGeneratorService.generateNextMatricule();
+        String adresse = normalizeRequired(request.getAdresse(), "L'adresse est obligatoire.");
+        String email = normalizeNullable(request.getEmail());
 
         Souscripteur s = Souscripteur.builder()
                 .matriculeClient(matricule)
@@ -312,8 +319,8 @@ public class SouscripteurService {
                 .representantLegal(isMorale ? normalizeNullable(request.getRepresentantLegal()) : null)
                 .fonctionRepresentant(isMorale ? normalizeNullable(request.getFonctionRepresentant()) : null)
                 .telephone(telephone)
-                .email(normalizeNullable(request.getEmail()))
-                .adresse(normalizeRequired(request.getAdresse()))
+                .email(email)
+                .adresse(adresse)
                 .archived(false)
                 .build();
 
@@ -347,7 +354,7 @@ public class SouscripteurService {
                 ? request.getTypeSouscripteur()
                 : s.getTypeSouscripteur();
 
-        if (!targetType.equals(s.getTypeSouscripteur())
+        if (targetType != s.getTypeSouscripteur()
                 && dossierSouscriptionRepository.existsBySouscripteurId(id)) {
             throw new BusinessException(
                     "Impossible de modifier le type juridique d'un souscripteur déjà rattaché à un ou plusieurs dossiers."
@@ -364,6 +371,10 @@ public class SouscripteurService {
                 : normalizeNullable(s.getRaisonSociale());
 
         validateTypeSouscripteur(targetType, targetNom, targetRaisonSociale);
+
+        if (!targetIsMorale && request.getAyantsDroit() != null) {
+            validateAyantsDroitParts(request.getAyantsDroit());
+        }
 
         s.setTypeSouscripteur(targetType);
         if (!targetIsMorale) {
@@ -430,7 +441,7 @@ public class SouscripteurService {
             s.setEmail(normalizeNullable(request.getEmail()));
         }
         if (request.getAdresse() != null) {
-            s.setAdresse(normalizeRequired(request.getAdresse()));
+            s.setAdresse(normalizeRequired(request.getAdresse(), "L'adresse ne peut pas être vide."));
         }
 
         List<AyantDroit> currentAyantsDroit = s.getAyantsDroit();
@@ -442,7 +453,6 @@ public class SouscripteurService {
         if (targetIsMorale) {
             currentAyantsDroit.clear();
         } else if (request.getAyantsDroit() != null) {
-            validateAyantsDroitParts(request.getAyantsDroit());
             currentAyantsDroit.clear();
             currentAyantsDroit.addAll(buildAyantsDroit(request.getAyantsDroit(), s));
         }
@@ -460,9 +470,11 @@ public class SouscripteurService {
             throw new BusinessException("Ce souscripteur est déjà archivé.");
         }
 
-        boolean hasActiveDossier = dossierSouscriptionRepository
+        // TODO: si DossierStatus expose un statut soldé/clôturé (ex. SOLDE/CLOTURE),
+        // remplacer cette vérification par une requête excluant uniquement les dossiers ouverts/actifs.
+        boolean hasNonCancelledDossier = dossierSouscriptionRepository
                 .existsBySouscripteurIdAndStatusNot(id, DossierStatus.ANNULE);
-        if (hasActiveDossier) {
+        if (hasNonCancelledDossier) {
             throw new BusinessException(
                     "Impossible d'archiver ce souscripteur : des dossiers actifs ou en cours lui sont rattachés."
             );
@@ -559,7 +571,7 @@ public class SouscripteurService {
                 total = total.add(part);
             }
         }
-        if (total.compareTo(BigDecimal.valueOf(100)) > 0) {
+        if (total.compareTo(MAX_AYANTS_DROIT_PART) > 0) {
             throw new BusinessException("La somme des pourcentages des ayants droit ne peut pas dépasser 100 %.");
         }
     }
@@ -580,8 +592,8 @@ public class SouscripteurService {
     private List<AyantDroit> buildAyantsDroit(List<AyantDroitDTO> dtos, Souscripteur souscripteur) {
         return dtos.stream()
                 .map(dto -> AyantDroit.builder()
-                        .nomComplet(normalizeRequired(dto.getNomComplet()))
-                        .lienParente(normalizeRequired(dto.getLienParente()))
+                        .nomComplet(normalizeRequired(dto.getNomComplet(), "Le nom complet de l'ayant droit est obligatoire."))
+                        .lienParente(normalizeRequired(dto.getLienParente(), "Le lien de parenté de l'ayant droit est obligatoire."))
                         .telephone(normalizeNullable(dto.getTelephone()))
                         .pourcentagePart(dto.getPourcentagePart())
                         .souscripteur(souscripteur)
@@ -597,10 +609,10 @@ public class SouscripteurService {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    private String normalizeRequired(String value) {
+    private String normalizeRequired(String value, String message) {
         String normalized = normalizeNullable(value);
         if (normalized == null) {
-            throw new BusinessException("Un champ obligatoire est manquant.");
+            throw new BusinessException(message);
         }
         return normalized;
     }

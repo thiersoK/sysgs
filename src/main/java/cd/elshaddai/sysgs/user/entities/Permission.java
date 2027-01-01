@@ -1,9 +1,9 @@
 package cd.elshaddai.sysgs.user.entities; // Declaration du package du domaine utilisateur
 
-import jakarta.persistence.*; // Importation de toutes les annotations JPA nécessaires pour la persistance
-import lombok.*;               // Importation des annotations Lombok pour generer automatiquement le code boilerplate
+import jakarta.persistence.*;
+import lombok.*;
 
-import java.util.UUID;        // Importation de la classe UUID pour identifiant unique
+import java.util.UUID;
 
 @Entity                        // Indique que cette classe est une entite JPA mappee a une table en base de donnees
 @Table(name = "sys_permission")   // Spécifie le nom de la table correspondant en base de donnees

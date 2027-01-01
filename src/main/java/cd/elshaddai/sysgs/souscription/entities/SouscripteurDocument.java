@@ -1,8 +1,6 @@
 package cd.elshaddai.sysgs.souscription.entities;
 
-import cd.elshaddai.sysgs.common.entity.BaseEntity;
 import jakarta.persistence.*;
-import lombok.*;
 
 import java.util.UUID;
 
