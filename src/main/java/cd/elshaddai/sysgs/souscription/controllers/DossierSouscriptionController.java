@@ -109,6 +109,7 @@
 
 package cd.elshaddai.sysgs.souscription.controllers;
 
+import cd.elshaddai.sysgs.common.dtos.PageResponse;
 import cd.elshaddai.sysgs.exceptions.responses.ApiResponse;
 import cd.elshaddai.sysgs.souscription.dtos.requests.DossierSouscriptionCreateRequest;
 import cd.elshaddai.sysgs.souscription.dtos.responses.DossierSouscriptionResponse;
@@ -167,10 +168,10 @@ public class DossierSouscriptionController {
     @GetMapping
     @PreAuthorize("hasAuthority('READ_SOUSCRIPTION')")
     @Operation(summary = "Lister tous les dossiers de souscription", description = "Retourne une liste paginée des dossiers avec options de tri.")
-    public ResponseEntity<ApiResponse<Page<DossierSouscriptionResponse>>> getAllDossiers(
+    public ResponseEntity<ApiResponse<PageResponse<DossierSouscriptionResponse>>> getAllDossiers(
             @ParameterObject Pageable pageable) {
         Page<DossierSouscriptionResponse> response = dossierService.getAllDossiers(pageable);
-        return ResponseEntity.ok(ApiResponse.success(response, "Liste des dossiers de souscription récupérée"));
+        return ResponseEntity.ok(ApiResponse.success(PageResponse.from(response), "Liste des dossiers de souscription récupérée"));
     }
 
     @PutMapping("/{id}/validate")

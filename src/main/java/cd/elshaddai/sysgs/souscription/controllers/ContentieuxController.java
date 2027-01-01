@@ -3,7 +3,6 @@ package cd.elshaddai.sysgs.souscription.controllers;
 
 import cd.elshaddai.sysgs.souscription.dtos.requests.ContentieuxCreateRequest;
 import cd.elshaddai.sysgs.souscription.dtos.responses.ContentieuxResponse;
-import cd.elshaddai.sysgs.souscription.service.ContentieuxService;
 import cd.elshaddai.sysgs.souscription.service.impl.ContentieuxServiceImpl;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

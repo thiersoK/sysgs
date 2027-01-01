@@ -78,7 +78,7 @@ public class UserUpdateRequest {
     @Size(max = 150, message = "L'adresse e-mail ne doit pas dépasser 150 caractères.")
     private String email;
 
-    @Pattern(regexp = "^\\+?[0-9\\s-]{8,20}$", message = "Format de numéro de téléphone invalide.")
+    @Pattern(regexp = "^[a-zA-Z0-9._-]+$", message = "Format de numéro de téléphone invalide.")
     private String telephone;
 
     private UserStatus statut;
