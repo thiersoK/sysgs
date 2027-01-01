@@ -133,6 +133,8 @@ import cd.elshaddai.sysgs.user.repositories.UserRepository;
 import cd.elshaddai.sysgs.user.services.RoleService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -141,6 +143,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -155,14 +158,14 @@ public class RoleServiceImpl implements RoleService {
     private final RoleMapper roleMapper;
 
     private static final String ROLE_ADMIN_SYSTEME = "ADMINISTRATEUR_SYSTEME";
-    private static final String ROLE_ADMIN = "ADMINISTRATEUR";
+    private static final Set<String> PROTECTED_ROLES = Set.of("ADMINISTRATEUR_SYSTEME", "ADMINISTRATEUR");
 
     private User getAuthenticatedUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null
                 || !authentication.isAuthenticated()
                 || authentication instanceof AnonymousAuthenticationToken) {
-            throw new BusinessException("Aucun utilisateur authentifié trouvé dans le contexte de sécurité.");
+            throw new AccessDeniedException("Aucun utilisateur authentifié trouvé dans le contexte de sécurité.");
         }
         String username = authentication.getName();
         return userRepository.findByUsername(username)
@@ -171,18 +174,26 @@ public class RoleServiceImpl implements RoleService {
 
     private boolean isUserAdminSysteme(User user) {
         return user.getRoles() != null && user.getRoles().stream()
-                .anyMatch(role -> ROLE_ADMIN_SYSTEME.equalsIgnoreCase(role.getCode()));
+                .anyMatch(role -> role.getCode() != null && ROLE_ADMIN_SYSTEME.equalsIgnoreCase(role.getCode()));
     }
 
     private Set<String> getEffectivePermissionCodes(User actor) {
         Set<String> codes = new HashSet<>();
         if (actor.getPermissions() != null) {
-            actor.getPermissions().forEach(p -> codes.add(p.getCode().toUpperCase()));
+            actor.getPermissions().forEach(p -> {
+                if (p.getCode() != null) {
+                    codes.add(p.getCode().trim().toUpperCase(Locale.ROOT));
+                }
+            });
         }
         if (actor.getRoles() != null) {
             actor.getRoles().forEach(r -> {
                 if (r.getPermissions() != null) {
-                    r.getPermissions().forEach(p -> codes.add(p.getCode().toUpperCase()));
+                    r.getPermissions().forEach(p -> {
+                        if (p.getCode() != null) {
+                            codes.add(p.getCode().trim().toUpperCase(Locale.ROOT));
+                        }
+                    });
                 }
             });
         }
@@ -202,9 +213,9 @@ public class RoleServiceImpl implements RoleService {
             Permission permission = permissionRepository.findById(permId)
                     .orElseThrow(() -> new ResourceNotFoundException("Permission introuvable avec l'ID : " + permId));
 
-            String code = permission.getCode().toUpperCase();
+            String code = permission.getCode().trim().toUpperCase(Locale.ROOT);
             if (!actorIsAdminSysteme && !actorPermissions.contains(code)) {
-                throw new BusinessException("Impossible d'associer une permission que vous ne détenez pas : " + code);
+                throw new AccessDeniedException("Impossible d'associer une permission que vous ne détenez pas : " + code);
             }
 
             permissions.add(permission);
@@ -218,10 +229,10 @@ public class RoleServiceImpl implements RoleService {
         log.info("Création d'un nouveau rôle avec le code : {}", request.getCode());
 
         User actor = getAuthenticatedUser();
-        String formattedCode = request.getCode().toUpperCase();
+        String formattedCode = request.getCode().trim().toUpperCase(Locale.ROOT);
 
         if (ROLE_ADMIN_SYSTEME.equals(formattedCode) && !isUserAdminSysteme(actor)) {
-            throw new BusinessException("Seul l'Administrateur Système peut créer le rôle Administrateur Système.");
+            throw new AccessDeniedException("Seul l'Administrateur Système peut créer le rôle Administrateur Système.");
         }
 
         if (roleRepository.existsByCode(formattedCode)) {
@@ -254,9 +265,9 @@ public class RoleServiceImpl implements RoleService {
         Role role = roleRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Rôle introuvable avec l'ID : " + id));
 
-        String roleCode = role.getCode().toUpperCase();
+        String roleCode = role.getCode().trim().toUpperCase(Locale.ROOT);
         if (ROLE_ADMIN_SYSTEME.equals(roleCode) && !actorIsAdminSysteme) {
-            throw new BusinessException("Vous n'avez pas l'autorisation de modifier le rôle Administrateur Système.");
+            throw new AccessDeniedException("Vous n'avez pas l'autorisation de modifier le rôle Administrateur Système.");
         }
 
         role.setLibelle(request.getLibelle());
@@ -298,16 +309,23 @@ public class RoleServiceImpl implements RoleService {
         Role role = roleRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Rôle introuvable avec l'ID : " + id));
 
-        String roleCode = role.getCode().toUpperCase();
-        if (ROLE_ADMIN_SYSTEME.equals(roleCode) || ROLE_ADMIN.equals(roleCode)) {
+        String roleCode = role.getCode().trim().toUpperCase(Locale.ROOT);
+        if (PROTECTED_ROLES.contains(roleCode)) {
             throw new BusinessException("La suppression du rôle système critique '" + roleCode + "' est interdite.");
         }
 
         if (!actorIsAdminSysteme) {
-            throw new BusinessException("Seul l'Administrateur Système peut supprimer un rôle.");
+            throw new AccessDeniedException("Seul l'Administrateur Système peut supprimer un rôle.");
         }
 
-        roleRepository.delete(role);
-        log.info("Rôle supprimé avec succès.");
+        try {
+            roleRepository.delete(role);
+            roleRepository.flush();
+            log.info("Rôle supprimé avec succès : {}", roleCode);
+        } catch (DataIntegrityViolationException ex) {
+            throw new BusinessException(
+                    "Impossible de supprimer le rôle '" + roleCode + "' car il est encore attribué à des utilisateurs."
+            );
+        }
     }
 }

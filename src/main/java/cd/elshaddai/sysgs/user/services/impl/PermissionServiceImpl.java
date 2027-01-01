@@ -106,6 +106,8 @@ import cd.elshaddai.sysgs.user.repositories.UserRepository;
 import cd.elshaddai.sysgs.user.services.PermissionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -113,6 +115,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -131,7 +134,7 @@ public class PermissionServiceImpl implements PermissionService {
         if (authentication == null
                 || !authentication.isAuthenticated()
                 || authentication instanceof AnonymousAuthenticationToken) {
-            throw new BusinessException("Aucun utilisateur authentifié trouvé dans le contexte de sécurité.");
+            throw new AccessDeniedException("Aucun utilisateur authentifié trouvé dans le contexte de sécurité.");
         }
         String username = authentication.getName();
         return userRepository.findByUsername(username)
@@ -140,7 +143,14 @@ public class PermissionServiceImpl implements PermissionService {
 
     private boolean isUserAdminSysteme(User user) {
         return user.getRoles() != null && user.getRoles().stream()
-                .anyMatch(role -> ROLE_ADMIN_SYSTEME.equalsIgnoreCase(role.getCode()));
+                .anyMatch(role -> role.getCode() != null && ROLE_ADMIN_SYSTEME.equalsIgnoreCase(role.getCode()));
+    }
+
+    private String normalizeModule(String module) {
+        if (module == null || module.isBlank()) {
+            throw new BusinessException("Le module de la permission est obligatoire.");
+        }
+        return module.trim().toUpperCase(Locale.ROOT);
     }
 
     @Override
@@ -150,10 +160,10 @@ public class PermissionServiceImpl implements PermissionService {
 
         User actor = getAuthenticatedUser();
         if (!isUserAdminSysteme(actor)) {
-            throw new BusinessException("Seul l'Administrateur Système peut créer une permission.");
+            throw new AccessDeniedException("Seul l'Administrateur Système peut créer une permission.");
         }
 
-        String formattedCode = request.getCode().toUpperCase();
+        String formattedCode = request.getCode().trim().toUpperCase(Locale.ROOT);
         if (permissionRepository.existsByCode(formattedCode)) {
             throw new DuplicateResourceException("Une permission avec le code '" + formattedCode + "' existe déjà.");
         }
@@ -161,7 +171,7 @@ public class PermissionServiceImpl implements PermissionService {
         Permission permission = Permission.builder()
                 .code(formattedCode)
                 .description(request.getDescription())
-                .module(request.getModule().toUpperCase())
+                .module(normalizeModule(request.getModule()))
                 .build();
 
         Permission savedPermission = permissionRepository.save(permission);
@@ -177,14 +187,14 @@ public class PermissionServiceImpl implements PermissionService {
 
         User actor = getAuthenticatedUser();
         if (!isUserAdminSysteme(actor)) {
-            throw new BusinessException("Seul l'Administrateur Système peut modifier une permission.");
+            throw new AccessDeniedException("Seul l'Administrateur Système peut modifier une permission.");
         }
 
         Permission permission = permissionRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Permission introuvable avec l'ID : " + id));
 
         permission.setDescription(request.getDescription());
-        permission.setModule(request.getModule().toUpperCase());
+        permission.setModule(normalizeModule(request.getModule()));
 
         Permission updatedPermission = permissionRepository.save(permission);
         log.info("Permission mise à jour avec succès : {}", updatedPermission.getCode());
@@ -213,13 +223,21 @@ public class PermissionServiceImpl implements PermissionService {
 
         User actor = getAuthenticatedUser();
         if (!isUserAdminSysteme(actor)) {
-            throw new BusinessException("Seul l'Administrateur Système peut supprimer une permission.");
+            throw new AccessDeniedException("Seul l'Administrateur Système peut supprimer une permission.");
         }
 
         Permission permission = permissionRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Permission introuvable avec l'ID : " + id));
 
-        permissionRepository.delete(permission);
-        log.info("Permission supprimée avec succès.");
+        try {
+            permissionRepository.delete(permission);
+            permissionRepository.flush();
+            log.info("Permission supprimée avec succès : {}", permission.getCode());
+        } catch (DataIntegrityViolationException ex) {
+            throw new BusinessException(
+                    "Impossible de supprimer la permission '" + permission.getCode()
+                            + "' car elle est encore associée à un ou plusieurs rôles ou utilisateurs."
+            );
+        }
     }
 }
