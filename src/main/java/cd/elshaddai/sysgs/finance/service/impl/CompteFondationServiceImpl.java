@@ -12,9 +12,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -26,16 +26,22 @@ public class CompteFondationServiceImpl implements CompteFondationService {
     @Transactional
     @Auditable(action = "CREATE", entite = "CompteFondation")
     public CompteFondationResponse creerCompte(CompteFondationRequest request) {
-        if (request.getNumeroCompte() != null && compteRepository.findByNumeroCompte(request.getNumeroCompte()).isPresent()) {
-            throw new DuplicateResourceException("Un compte avec le numéro " + request.getNumeroCompte() + " existe déjà.");
+        String normalizedNumero = normalizeNumeroCompte(request.getNumeroCompte());
+
+        if (normalizedNumero != null && compteRepository.findByNumeroCompte(normalizedNumero).isPresent()) {
+            throw new DuplicateResourceException("Un compte avec le numéro " + normalizedNumero + " existe déjà.");
         }
 
+        BigDecimal soldeInitial = request.getSoldeActuel() != null
+                ? request.getSoldeActuel()
+                : BigDecimal.ZERO;
+
         CompteFondation compte = CompteFondation.builder()
-                .nom(request.getNom())
-                .numeroCompte(request.getNumeroCompte())
+                .nom(request.getNom() != null ? request.getNom().trim() : null)
+                .numeroCompte(normalizedNumero)
                 .devise(request.getDevise())
-                .soldeActuel(request.getSoldeActuel())
-                .isActive(request.getIsActive() != null ? request.getIsActive() : true)
+                .soldeActuel(soldeInitial)
+                .isActive(request.getIsActive() != null ? request.getIsActive() : Boolean.TRUE)
                 .description(request.getDescription())
                 .build();
 
@@ -46,13 +52,22 @@ public class CompteFondationServiceImpl implements CompteFondationService {
     @Transactional
     @Auditable(action = "UPDATE", entite = "CompteFondation")
     public CompteFondationResponse modifierCompte(UUID id, CompteFondationRequest request) {
-        CompteFondation compte = compteRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Compte introuvable"));
+        CompteFondation compte = findCompteOrThrow(id);
+        String normalizedNumero = normalizeNumeroCompte(request.getNumeroCompte());
 
-        compte.setNom(request.getNom());
-        compte.setNumeroCompte(request.getNumeroCompte());
+        if (normalizedNumero != null) {
+            compteRepository.findByNumeroCompte(normalizedNumero)
+                    .filter(existing -> !existing.getId().equals(id))
+                    .ifPresent(existing -> {
+                        throw new DuplicateResourceException("Un compte avec le numéro " + normalizedNumero + " existe déjà.");
+                    });
+        }
+
+        compte.setNom(request.getNom() != null ? request.getNom().trim() : null);
+        compte.setNumeroCompte(normalizedNumero);
         compte.setDevise(request.getDevise());
         compte.setDescription(request.getDescription());
+
         if (request.getIsActive() != null) {
             compte.setIsActive(request.getIsActive());
         }
@@ -63,9 +78,7 @@ public class CompteFondationServiceImpl implements CompteFondationService {
     @Override
     @Transactional(readOnly = true)
     public CompteFondationResponse getCompteById(UUID id) {
-        CompteFondation compte = compteRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Compte introuvable"));
-        return mapToResponse(compte);
+        return mapToResponse(findCompteOrThrow(id));
     }
 
     @Override
@@ -73,7 +86,7 @@ public class CompteFondationServiceImpl implements CompteFondationService {
     public List<CompteFondationResponse> getAllComptes() {
         return compteRepository.findAll().stream()
                 .map(this::mapToResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
@@ -81,17 +94,29 @@ public class CompteFondationServiceImpl implements CompteFondationService {
     public List<CompteFondationResponse> getComptesActifs() {
         return compteRepository.findByIsActiveTrue().stream()
                 .map(this::mapToResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
     @Transactional
     @Auditable(action = "UPDATE_STATUS", entite = "CompteFondation")
     public void changerStatutCompte(UUID id, boolean isActive) {
-        CompteFondation compte = compteRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Compte introuvable"));
+        CompteFondation compte = findCompteOrThrow(id);
         compte.setIsActive(isActive);
         compteRepository.save(compte);
+    }
+
+    private CompteFondation findCompteOrThrow(UUID id) {
+        return compteRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Compte introuvable"));
+    }
+
+    private String normalizeNumeroCompte(String numeroCompte) {
+        if (numeroCompte == null) {
+            return null;
+        }
+        String trimmed = numeroCompte.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private CompteFondationResponse mapToResponse(CompteFondation compte) {

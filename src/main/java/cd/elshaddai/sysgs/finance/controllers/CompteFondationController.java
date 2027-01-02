@@ -24,46 +24,48 @@ public class CompteFondationController {
     private final CompteFondationService compteFondationService;
 
     @PostMapping
-    @PreAuthorize("hasAuthority('CREATE_COMPTE') or hasRole('ADMINISTRATEUR')")
+    @PreAuthorize("hasAnyAuthority('CREATE_COMPTE_FONDATION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Créer un nouveau compte de trésorerie")
     public ResponseEntity<CompteFondationResponse> creerCompte(@Valid @RequestBody CompteFondationRequest request) {
-        return new ResponseEntity<>(compteFondationService.creerCompte(request), HttpStatus.CREATED);
+        return ResponseEntity.status(HttpStatus.CREATED).body(compteFondationService.creerCompte(request));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('UPDATE_COMPTE') or hasRole('ADMINISTRATEUR')")
+    @PreAuthorize("hasAnyAuthority('UPDATE_COMPTE_FONDATION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Modifier un compte de trésorerie existant")
-    public ResponseEntity<CompteFondationResponse> modifierCompte(@PathVariable UUID id, @Valid @RequestBody CompteFondationRequest request) {
+    public ResponseEntity<CompteFondationResponse> modifierCompte(
+            @PathVariable UUID id,
+            @Valid @RequestBody CompteFondationRequest request
+    ) {
         return ResponseEntity.ok(compteFondationService.modifierCompte(id, request));
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('READ_FINANCE') or hasRole('ADMINISTRATEUR')")
+    @PreAuthorize("hasAnyAuthority('READ_FINANCE', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Récupérer les détails d'un compte par son ID")
     public ResponseEntity<CompteFondationResponse> getCompteById(@PathVariable UUID id) {
         return ResponseEntity.ok(compteFondationService.getCompteById(id));
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('READ_FINANCE') or hasRole('ADMINISTRATEUR')")
+    @PreAuthorize("hasAnyAuthority('READ_FINANCE', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Lister tous les comptes de trésorerie")
     public ResponseEntity<List<CompteFondationResponse>> getAllComptes() {
         return ResponseEntity.ok(compteFondationService.getAllComptes());
     }
 
     @GetMapping("/actifs")
-    @PreAuthorize("hasAuthority('CREATE_PAIEMENT') or hasAuthority('READ_FINANCE') or hasRole('ADMINISTRATEUR')")
+    @PreAuthorize("hasAnyAuthority('CREATE_PAIEMENT', 'READ_FINANCE', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Lister uniquement les comptes actifs")
     public ResponseEntity<List<CompteFondationResponse>> getComptesActifs() {
         return ResponseEntity.ok(compteFondationService.getComptesActifs());
     }
 
     @PatchMapping("/{id}/status")
-    @PreAuthorize("hasRole('ADMINISTRATEUR')")
+    @PreAuthorize("hasAnyAuthority('UPDATE_COMPTE_FONDATION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Activer ou désactiver un compte")
     public ResponseEntity<Void> changerStatutCompte(@PathVariable UUID id, @RequestParam boolean active) {
         compteFondationService.changerStatutCompte(id, active);
         return ResponseEntity.noContent().build();
     }
 }
-
