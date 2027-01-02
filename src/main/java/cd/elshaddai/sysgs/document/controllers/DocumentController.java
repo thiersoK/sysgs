@@ -35,7 +35,7 @@ public class DocumentController {
     private final AttestationPaiementService attestationPaiementService;
 
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyAuthority('CREATE_SOUSCRIPTEUR', 'UPDATE_SOUSCRIPTEUR', 'CREATE_CONTRAT') or hasRole('ADMINISTRATEUR')")
+    @PreAuthorize("hasAnyAuthority('CREATE_SOUSCRIPTEUR', 'UPDATE_SOUSCRIPTEUR', 'CREATE_CONTRAT', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Téléverser un nouveau document", description = "Stocke le fichier physique dans Supabase Storage et enregistre ses métadonnées dans la BDD")
     public ResponseEntity<ApiResponse<DocumentResponse>> uploadDocument(
             @Parameter(description = "Fichier à téléverser", required = true)
@@ -54,7 +54,7 @@ public class DocumentController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('READ_SOUSCRIPTEUR', 'READ_CONTRAT') or hasRole('ADMINISTRATEUR')")
+    @PreAuthorize("hasAnyAuthority('READ_SOUSCRIPTEUR', 'READ_CONTRAT', 'READ_SOUSCRIPTION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Obtenir les métadonnées d'un document par son ID")
     public ResponseEntity<ApiResponse<DocumentResponse>> getDocumentMetadata(@PathVariable("id") UUID id) {
         DocumentResponse response = documentStorageService.getDocumentMetadata(id);
@@ -62,7 +62,7 @@ public class DocumentController {
     }
 
     @GetMapping("/{id}/download")
-    @PreAuthorize("hasAnyAuthority('READ_SOUSCRIPTEUR', 'READ_CONTRAT') or hasRole('ADMINISTRATEUR')")
+    @PreAuthorize("hasAnyAuthority('READ_SOUSCRIPTEUR', 'READ_CONTRAT', 'READ_SOUSCRIPTION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Télécharger le contenu binaire du document", description = "Récupère le fichier binaire depuis Supabase Storage et le renvoie sous forme de flux sécurisé")
     public ResponseEntity<byte[]> downloadDocument(@PathVariable("id") UUID id) {
         Document document = documentStorageService.getDocumentEntity(id);
@@ -70,13 +70,13 @@ public class DocumentController {
 
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(document.getContentType()))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + document.getFileName() + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + sanitizeFileName(document.getFileName()) + "\"")
                 .header(HttpHeaders.CONTENT_LENGTH, String.valueOf(content.length))
                 .body(content);
     }
 
     @GetMapping("/entity/{entityType}/{entityId}")
-    @PreAuthorize("hasAnyAuthority('READ_SOUSCRIPTEUR', 'READ_CONTRAT') or hasRole('ADMINISTRATEUR')")
+    @PreAuthorize("hasAnyAuthority('READ_SOUSCRIPTEUR', 'READ_CONTRAT', 'READ_SOUSCRIPTION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Lister tous les documents associés à une entité")
     public ResponseEntity<ApiResponse<List<DocumentResponse>>> getDocumentsByEntity(
             @PathVariable("entityType") String entityType,
@@ -87,77 +87,51 @@ public class DocumentController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('DELETE_DOCUMENT') or hasRole('ADMINISTRATEUR')")
+    @PreAuthorize("hasAnyAuthority('DELETE_DOCUMENT', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Supprimer un document de la base et du stockage Supabase")
     public ResponseEntity<ApiResponse<Void>> deleteDocument(@PathVariable("id") UUID id) {
         documentStorageService.deleteDocument(id);
         return ResponseEntity.ok(ApiResponse.success(null, "Document supprimé avec succès"));
     }
 
-//    @GetMapping("/souscription/{dossierId}/fiche")
-//    @PreAuthorize("hasAuthority('READ_SOUSCRIPTION') or hasRole('ADMINISTRATEUR')")
-//    @Operation(summary = "Télécharger la fiche de souscription PDF d'un dossier")
-//    public ResponseEntity<byte[]> downloadFicheSouscription(@PathVariable UUID dossierId) {
-//        byte[] pdfBytes = subscriptionFormPdfService.genererFicheSouscriptionPdf(dossierId);
-//        return ResponseEntity.ok()
-//                .contentType(MediaType.APPLICATION_PDF)
-//                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=Fiche_Souscription_" + dossierId + ".pdf")
-//                .body(pdfBytes);
-//    }
-
     @GetMapping("/souscription/{numeroDossier}/fiche")
-    @PreAuthorize("hasAuthority('READ_SOUSCRIPTION') or hasRole('ADMINISTRATEUR')")
+    @PreAuthorize("hasAnyAuthority('READ_SOUSCRIPTION', 'READ_CONTRAT', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Télécharger la fiche de souscription PDF d'un dossier")
     public ResponseEntity<byte[]> downloadFicheSouscription(@PathVariable String numeroDossier) {
         byte[] pdfBytes = subscriptionFormPdfService.genererFicheSouscriptionPdf(numeroDossier);
+        String fileName = "Fiche_Souscription_" + sanitizeFileName(numeroDossier) + ".pdf";
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=Fiche_Souscription_" + numeroDossier + ".pdf")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + fileName + "\"")
                 .body(pdfBytes);
     }
 
-//    @GetMapping("/contrats/{dossierId}/releve")
-//    @PreAuthorize("hasAuthority('READ_FINANCE') or hasRole('ADMINISTRATEUR')")
-//    @Operation(summary = "Télécharger le relevé individuel de compte PDF")
-//    public ResponseEntity<byte[]> downloadReleveCompte(@PathVariable UUID dossierId) {
-//        byte[] pdfBytes = accountStatementPdfService.genererReleveComptePdf(dossierId);
-//        return ResponseEntity.ok()
-//                .contentType(MediaType.APPLICATION_PDF)
-//                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=Releve_Compte_" + dossierId + ".pdf")
-//                .body(pdfBytes);
-//    }
-
     @GetMapping("/contrats/{numeroDossier}/releve")
-    @PreAuthorize("hasAuthority('READ_FINANCE') or hasRole('ADMINISTRATEUR')")
+    @PreAuthorize("hasAnyAuthority('READ_FINANCE', 'READ_SOUSCRIPTION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Télécharger le relevé individuel de compte PDF")
     public ResponseEntity<byte[]> downloadReleveCompte(@PathVariable String numeroDossier) {
         byte[] pdfBytes = accountStatementPdfService.genererReleveComptePdf(numeroDossier);
+        String fileName = "Releve_Compte_" + sanitizeFileName(numeroDossier) + ".pdf";
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=Releve_Compte_" + numeroDossier + ".pdf")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + fileName + "\"")
                 .body(pdfBytes);
     }
 
-//    @GetMapping("/contrats/{dossierId}/attestation-paiement")
-//    @PreAuthorize("hasAuthority('READ_FINANCE') or hasRole('ADMINISTRATEUR')")
-//    @Operation(summary = "Télécharger l'attestation de paiement complet (Protégé par garde-fou solde = 0)")
-//    public ResponseEntity<byte[]> downloadAttestationPaiementComplet(@PathVariable UUID dossierId) {
-//        byte[] pdfBytes = attestationPaiementService.genererAttestationPaiementCompletPdf(dossierId);
-//        return ResponseEntity.ok()
-//                .contentType(MediaType.APPLICATION_PDF)
-//                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=Attestation_Paiement_Complet_" + dossierId + ".pdf")
-//                .body(pdfBytes);
-//    }
-
-
     @GetMapping("/contrats/{numeroDossier}/attestation-paiement")
-    @PreAuthorize("hasAuthority('READ_FINANCE') or hasRole('ADMINISTRATEUR')")
+    @PreAuthorize("hasAnyAuthority('READ_FINANCE', 'READ_SOUSCRIPTION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Télécharger l'attestation de paiement complet (Protégé par garde-fou solde = 0)")
     public ResponseEntity<byte[]> downloadAttestationPaiementComplet(@PathVariable String numeroDossier) {
         byte[] pdfBytes = attestationPaiementService.genererAttestationPaiementCompletPdf(numeroDossier);
+        String fileName = "Attestation_Paiement_Complet_" + sanitizeFileName(numeroDossier) + ".pdf";
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=Attestation_Paiement_Complet_" + numeroDossier + ".pdf")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + fileName + "\"")
                 .body(pdfBytes);
+    }
+
+    private String sanitizeFileName(String raw) {
+        if (raw == null || raw.isBlank()) return "document";
+        return raw.replaceAll("[^a-zA-Z0-9._-]", "_");
     }
 }
