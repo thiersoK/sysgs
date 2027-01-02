@@ -20,6 +20,9 @@ import java.util.List;
 @Slf4j
 public class DashboardServiceImpl implements DashboardService {
 
+    private static final int MONEY_SCALE = 2;
+    private static final int RATE_SCALE = 2;
+
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -29,69 +32,69 @@ public class DashboardServiceImpl implements DashboardService {
         log.info("Récupération des KPIs du tableau de bord décisionnel (BI)");
 
         try {
-            // 1. Récupération des KPIs globaux depuis la vue matérialisée
-            Object[] result = (Object[]) entityManager.createNativeQuery(
+            @SuppressWarnings("unchecked")
+            List<Object[]> rows = entityManager.createNativeQuery(
                     "SELECT total_sites, total_parcelles, parcelles_disponibles, parcelles_reservees, " +
                             "parcelles_sous_compromis, parcelles_vendues, parcelles_litigieuses, " +
                             "total_souscripteurs, contrats_actifs, ca_engage, ca_encaisse " +
-                            "FROM mv_dashboard_kpis"
-            ).getSingleResult();
+                            "FROM mv_dashboard_kpis LIMIT 1"
+            ).getResultList();
 
-            BigDecimal caEngage = result[9] != null ? (BigDecimal) result[9] : BigDecimal.ZERO;
-            BigDecimal caEncaisse = result[10] != null ? (BigDecimal) result[10] : BigDecimal.ZERO;
-            BigDecimal soldeRestantDu = caEngage.subtract(caEncaisse).setScale(2, RoundingMode.HALF_UP);
+            Object[] result = rows.isEmpty() ? null : rows.get(0);
 
-            // Taux de recouvrement global = (CA Encaissé / CA Engagé) * 100[cite: 1]
-            BigDecimal tauxRecouvrementGlobal = BigDecimal.ZERO;
+            BigDecimal caEngage = result != null ? toBigDecimal(result[9]) : BigDecimal.ZERO;
+            BigDecimal caEncaisse = result != null ? toBigDecimal(result[10]) : BigDecimal.ZERO;
+            BigDecimal soldeRestantDu = caEngage.subtract(caEncaisse).setScale(MONEY_SCALE, RoundingMode.HALF_UP);
+
+            // Taux de recouvrement global = (CA Encaissé / CA Engagé) * 100
+            BigDecimal tauxRecouvrementGlobal = BigDecimal.ZERO.setScale(RATE_SCALE, RoundingMode.HALF_UP);
             if (caEngage.compareTo(BigDecimal.ZERO) > 0) {
                 tauxRecouvrementGlobal = caEncaisse
-                        .divide(caEngage, 4, RoundingMode.HALF_UP)
                         .multiply(BigDecimal.valueOf(100))
-                        .setScale(2, RoundingMode.HALF_UP);
+                        .divide(caEngage, RATE_SCALE, RoundingMode.HALF_UP);
             }
 
-            // 2. Récupération de la répartition analytique par site
             @SuppressWarnings("unchecked")
             List<Object[]> ventesParSiteRows = entityManager.createNativeQuery(
                     "SELECT site_name, volume_parcelles_vendues, valeur_totale_ventes " +
                             "FROM mv_parcelles_vendues_par_site"
             ).getResultList();
 
-            List<SiteVenteStatResponse> ventesParSiteList = new ArrayList<>();
+            List<SiteVenteStatResponse> ventesParSiteList = new ArrayList<>(ventesParSiteRows.size());
             for (Object[] row : ventesParSiteRows) {
                 ventesParSiteList.add(SiteVenteStatResponse.builder()
-                        .siteName(row[0] != null ? row[0].toString() : "Site non spécifié")
-                        .nombreParcellesVendues(row[1] != null ? ((Number) row[1]).longValue() : 0L)
-                        .valeurTotaleVentes(row[2] != null ? (BigDecimal) row[2] : BigDecimal.ZERO)
+                        .siteName(row[0] != null && !row[0].toString().isBlank()
+                                ? row[0].toString().trim()
+                                : "Site non spécifié")
+                        .nombreParcellesVendues(toLong(row[1]))
+                        .valeurTotaleVentes(toBigDecimal(row[2]))
                         .build());
             }
 
-            // 3. Construction du DTO de réponse fortement typé
             return DashboardKpiResponse.builder()
-                    .totalSites(result[0] != null ? ((Number) result[0]).longValue() : 0L)
-                    .totalParcelles(result[1] != null ? ((Number) result[1]).longValue() : 0L)
-                    .parcellesDisponibles(result[2] != null ? ((Number) result[2]).longValue() : 0L)
-                    .parcellesReservees(result[3] != null ? ((Number) result[3]).longValue() : 0L)
-                    .parcellesSousCompromis(result[4] != null ? ((Number) result[4]).longValue() : 0L)
-                    .parcellesVendues(result[5] != null ? ((Number) result[5]).longValue() : 0L)
-                    .parcellesLitigieuses(result[6] != null ? ((Number) result[6]).longValue() : 0L)
-                    .totalSouscripteurs(result[7] != null ? ((Number) result[7]).longValue() : 0L)
-                    .contratsActifs(result[8] != null ? ((Number) result[8]).longValue() : 0L)
-                    .caEngage(caEngage)
-                    .caEncaisse(caEncaisse)
+                    .totalSites(result != null ? toLong(result[0]) : 0L)
+                    .totalParcelles(result != null ? toLong(result[1]) : 0L)
+                    .parcellesDisponibles(result != null ? toLong(result[2]) : 0L)
+                    .parcellesReservees(result != null ? toLong(result[3]) : 0L)
+                    .parcellesSousCompromis(result != null ? toLong(result[4]) : 0L)
+                    .parcellesVendues(result != null ? toLong(result[5]) : 0L)
+                    .parcellesLitigieuses(result != null ? toLong(result[6]) : 0L)
+                    .totalSouscripteurs(result != null ? toLong(result[7]) : 0L)
+                    .contratsActifs(result != null ? toLong(result[8]) : 0L)
+                    .caEngage(caEngage.setScale(MONEY_SCALE, RoundingMode.HALF_UP))
+                    .caEncaisse(caEncaisse.setScale(MONEY_SCALE, RoundingMode.HALF_UP))
                     .soldeRestantDu(soldeRestantDu)
                     .tauxRecouvrementGlobal(tauxRecouvrementGlobal)
                     .ventesParSite(ventesParSiteList)
                     .build();
 
         } catch (Exception e) {
-            log.error("Erreur lors de la lecture des KPIs du dashboard", e);
-            // En cas d'erreur ou si les vues sont vides, renvoyer un DTO par défaut avec des listes non nulles
+            log.error("Erreur lors de la lecture des KPIs du dashboard (vues matérialisées BI)", e);
             return DashboardKpiResponse.builder()
-                    .caEngage(BigDecimal.ZERO)
-                    .caEncaisse(BigDecimal.ZERO)
-                    .soldeRestantDu(BigDecimal.ZERO)
-                    .tauxRecouvrementGlobal(BigDecimal.ZERO)
+                    .caEngage(BigDecimal.ZERO.setScale(MONEY_SCALE, RoundingMode.HALF_UP))
+                    .caEncaisse(BigDecimal.ZERO.setScale(MONEY_SCALE, RoundingMode.HALF_UP))
+                    .soldeRestantDu(BigDecimal.ZERO.setScale(MONEY_SCALE, RoundingMode.HALF_UP))
+                    .tauxRecouvrementGlobal(BigDecimal.ZERO.setScale(RATE_SCALE, RoundingMode.HALF_UP))
                     .ventesParSite(new ArrayList<>())
                     .build();
         }
@@ -100,14 +103,34 @@ public class DashboardServiceImpl implements DashboardService {
     @Override
     @Transactional
     public void refreshMaterializedView() {
-        log.info("Rafraîchissement périodique des vues matérialisées BI");
-//        entityManager.createNativeQuery("REFRESH MATERIALIZED VIEW CONCURRENTLY mv_dashboard_kpis").executeUpdate();
-//        entityManager.createNativeQuery("REFRESH MATERIALIZED VIEW CONCURRENTLY mv_parcelles_vendues_par_site").executeUpdate();
-
-        // Correction : Suppression du CONCURRENTLY pour mv_dashboard_kpis (vue globale à ligne unique)
+        log.info("Rafraîchissement des vues matérialisées BI");
         entityManager.createNativeQuery("REFRESH MATERIALIZED VIEW mv_dashboard_kpis").executeUpdate();
+        entityManager.createNativeQuery("REFRESH MATERIALIZED VIEW mv_parcelles_vendues_par_site").executeUpdate();
+    }
 
-        // On peut conserver CONCURRENTLY pour la vue par site si l'index unique est bien en place, ou l'enlever par sécurité
-        entityManager.createNativeQuery("REFRESH MATERIALIZED VIEW CONCURRENTLY mv_parcelles_vendues_par_site").executeUpdate();
+    private long toLong(Object value) {
+        if (value == null) {
+            return 0L;
+        }
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        return Long.parseLong(value.toString().trim());
+    }
+
+    private BigDecimal toBigDecimal(Object value) {
+        if (value == null) {
+            return BigDecimal.ZERO;
+        }
+        if (value instanceof BigDecimal bd) {
+            return bd;
+        }
+        if (value instanceof BigDecimal || value instanceof Long || value instanceof Integer || value instanceof Short || value instanceof Byte) {
+            return new BigDecimal(value.toString());
+        }
+        if (value instanceof Number number) {
+            return BigDecimal.valueOf(number.doubleValue());
+        }
+        return new BigDecimal(value.toString().trim());
     }
 }
