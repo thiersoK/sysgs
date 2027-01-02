@@ -1,5 +1,6 @@
 // package cd.elshaddai.sysgs.user.controllers;
 
+// import cd.elshaddai.sysgs.common.dtos.PageResponse;
 // import cd.elshaddai.sysgs.exceptions.responses.ApiResponse;
 // import cd.elshaddai.sysgs.security.CustomUserDetails;
 // import cd.elshaddai.sysgs.user.dtos.requests.AdminResetPasswordRequest;
@@ -52,7 +53,7 @@
 //     @GetMapping
 //     @PreAuthorize("hasAnyAuthority('READ_USER', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME')")
 //     @Operation(summary = "Lister les utilisateurs", description = "Retourne la liste paginée des utilisateurs du système avec options de tri et filtrage")
-//     public ResponseEntity<ApiResponse<Page<UserResponse>>> getAllUsers(
+//     public ResponseEntity<ApiResponse<PageResponse<UserResponse>>> getAllUsers(
 //             @RequestParam(defaultValue = "0") int page,
 //             @RequestParam(defaultValue = "20") int size,
 //             @RequestParam(defaultValue = "dateCreation") String sortBy,
@@ -68,7 +69,9 @@
 //                 ? userService.getUsersByStatut(statut, pageable)
 //                 : userService.getAllUsers(pageable);
 
-//         return ResponseEntity.ok(ApiResponse.success(users, "Liste des utilisateurs récupérée avec succès"));
+//         return ResponseEntity.ok(
+//                 ApiResponse.success(PageResponse.from(users), "Liste des utilisateurs récupérée avec succès")
+//         );
 //     }
 
 //     @GetMapping("/{id}")
@@ -157,6 +160,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -166,16 +171,23 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/users")
 @RequiredArgsConstructor
+@Validated
 @Tag(name = "Utilisateurs", description = "Endpoints de gestion des utilisateurs, des rôles et des permissions")
 public class UserController {
+
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "dateCreation", "username", "email", "nom", "prenom", "statut"
+    );
 
     private final UserService userService;
 
@@ -196,16 +208,17 @@ public class UserController {
     @PreAuthorize("hasAnyAuthority('READ_USER', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME')")
     @Operation(summary = "Lister les utilisateurs", description = "Retourne la liste paginée des utilisateurs du système avec options de tri et filtrage")
     public ResponseEntity<ApiResponse<PageResponse<UserResponse>>> getAllUsers(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(200) int size,
             @RequestParam(defaultValue = "dateCreation") String sortBy,
             @RequestParam(defaultValue = "desc") String sortDir,
             @RequestParam(required = false) UserStatus statut
     ) {
-        Sort.Direction direction = sortDir.equalsIgnoreCase(Sort.Direction.ASC.name())
+        Sort.Direction direction = "asc".equalsIgnoreCase(sortDir)
                 ? Sort.Direction.ASC
                 : Sort.Direction.DESC;
-        Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortBy));
+        String safeSortBy = ALLOWED_SORT_FIELDS.contains(sortBy) ? sortBy : "dateCreation";
+        Pageable pageable = PageRequest.of(page, size, Sort.by(direction, safeSortBy));
 
         Page<UserResponse> users = (statut != null)
                 ? userService.getUsersByStatut(statut, pageable)
