@@ -97,7 +97,7 @@ public class ParcelleController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('READ_PARCELLE')")
+    @PreAuthorize("hasAuthority('READ_PARCELLE') or hasRole('ADMINISTRATEUR')")
     public ResponseEntity<ApiResponse<PageResponse<ParcelleResponse>>> searchParcelles(
             @ParameterObject @ModelAttribute ParcelleSearchFilter filter,
             @ParameterObject @PageableDefault(size = 20, sort = "matricule") Pageable pageable) {
