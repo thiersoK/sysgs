@@ -61,7 +61,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -80,46 +79,61 @@ public class AvenantServiceImpl implements AvenantService {
         DossierSouscription dossier = dossierRepository.findById(request.dossierId())
                 .orElseThrow(() -> new ResourceNotFoundException("Dossier introuvable : " + request.dossierId()));
 
-        // Traitement métier selon le type d'avenant (Enum TypeAvenant)
+        if (dossier.getStatus() == DossierStatus.SOLDE || dossier.getStatus() == DossierStatus.ANNULE) {
+            throw new BusinessException("Impossible de créer un avenant sur un dossier " + dossier.getStatus() + ".");
+        }
+
         switch (request.typeAvenant()) {
-            case REVISION_DUREE:
+            case REVISION_DUREE -> {
                 int nouvelleDuree;
                 try {
-                    nouvelleDuree = Integer.parseInt(request.nouvelleValeur());
-                } catch (NumberFormatException e) {
+                    nouvelleDuree = Integer.parseInt(request.nouvelleValeur().trim());
+                } catch (Exception e) {
                     throw new BusinessException("La nouvelle durée doit être un nombre entier valide.");
+                }
+                if (nouvelleDuree <= 0) {
+                    throw new BusinessException("La nouvelle durée doit être strictement supérieure à 0 mois.");
                 }
 
                 dossier.setDureePrevueMois(nouvelleDuree);
                 dossierRepository.save(dossier);
 
-                // Régénération de l'échéancier avec la nouvelle durée
-                paymentScheduleService.genererEcheancierMensuel(dossier, nouvelleDuree, dossier.getDateOuverture().plusMonths(1));
-                break;
+                paymentScheduleService.genererEcheancierMensuel(
+                        dossier,
+                        nouvelleDuree,
+                        dossier.getDateOuverture().plusMonths(1)
+                );
+            }
 
-            case REVISION_MONTANT:
+            case REVISION_MONTANT -> {
                 BigDecimal nouveauMontant;
                 try {
-                    nouveauMontant = new BigDecimal(request.nouvelleValeur());
-                } catch (NumberFormatException e) {
+                    nouveauMontant = new BigDecimal(request.nouvelleValeur().trim());
+                } catch (Exception e) {
                     throw new BusinessException("Le nouveau montant doit être une valeur décimale valide.");
+                }
+                if (nouveauMontant.compareTo(BigDecimal.ZERO) <= 0) {
+                    throw new BusinessException("Le nouveau montant doit être strictement supérieur à 0.");
                 }
 
                 dossier.setPrixTotal(nouveauMontant);
                 dossierRepository.save(dossier);
 
-                // Régénération de l'échéancier sur la base du nouveau montant total
-                paymentScheduleService.genererEcheancierMensuel(dossier, dossier.getDureePrevueMois(), dossier.getDateOuverture().plusMonths(1));
-                break;
+                paymentScheduleService.genererEcheancierMensuel(
+                        dossier,
+                        dossier.getDureePrevueMois(),
+                        dossier.getDateOuverture().plusMonths(1)
+                );
+            }
 
-            case CHANGEMENT_PARCELLE:
-                // Le champ nouvelleValeur correspond désormais au numéro interne de la parcelle (ex: "P-045")
-                String numeroInterneParcelle = request.nouvelleValeur();
-                if (numeroInterneParcelle == null || numeroInterneParcelle.isBlank()) {
+            case CHANGEMENT_PARCELLE -> {
+                String numeroInterneParcelle = request.nouvelleValeur() != null
+                        ? request.nouvelleValeur().trim()
+                        : "";
+                if (numeroInterneParcelle.isEmpty()) {
                     throw new BusinessException("Le numéro interne de la nouvelle parcelle est obligatoire.");
                 }
 
-                // 1. Libérer l'ancienne parcelle rattachée au dossier
                 Parcelle ancienneParcelle = dossier.getParcelle();
                 if (ancienneParcelle != null) {
                     parcelleStateMachineService.validateTransition(ancienneParcelle.getStatus(), ParcelleStatus.DISPONIBLE);
@@ -127,15 +141,17 @@ public class AvenantServiceImpl implements AvenantService {
                     parcelleRepository.save(ancienneParcelle);
                 }
 
-                // 2. Rechercher la nouvelle parcelle par son numéro interne
                 Parcelle nouvelleParcelle = parcelleRepository.findByNumeroInterne(numeroInterneParcelle)
-                        .orElseThrow(() -> new ResourceNotFoundException("Nouvelle parcelle introuvable avec le numéro interne : " + numeroInterneParcelle));
+                        .orElseThrow(() -> new ResourceNotFoundException(
+                                "Nouvelle parcelle introuvable avec le numéro interne : " + numeroInterneParcelle
+                        ));
 
                 if (nouvelleParcelle.getStatus() != ParcelleStatus.DISPONIBLE) {
-                    throw new BusinessException("La nouvelle parcelle " + nouvelleParcelle.getNumeroInterne() + " n'est pas disponible pour un changement.");
+                    throw new BusinessException(
+                            "La nouvelle parcelle " + nouvelleParcelle.getNumeroInterne() + " n'est pas disponible pour un changement."
+                    );
                 }
 
-                // 3. Déterminer le statut cible de la nouvelle parcelle selon l'état actuel du dossier
                 ParcelleStatus statutCible = (dossier.getStatus() == DossierStatus.EN_COURS_DE_PAIEMENT)
                         ? ParcelleStatus.SOUS_COMPROMIS
                         : ParcelleStatus.RESERVEE;
@@ -144,27 +160,27 @@ public class AvenantServiceImpl implements AvenantService {
                 nouvelleParcelle.setStatus(statutCible);
                 parcelleRepository.save(nouvelleParcelle);
 
-                // 4. Mettre à jour le dossier avec la nouvelle parcelle et son prix total
                 dossier.setParcelle(nouvelleParcelle);
                 dossier.setPrixTotal(nouvelleParcelle.getPrixTotal());
                 dossierRepository.save(dossier);
 
-                // 5. Régénérer l'échéancier financier en fonction du nouveau prix total de la parcelle
-                paymentScheduleService.genererEcheancierMensuel(dossier, dossier.getDureePrevueMois(), dossier.getDateOuverture().plusMonths(1));
-                break;
+                paymentScheduleService.genererEcheancierMensuel(
+                        dossier,
+                        dossier.getDureePrevueMois(),
+                        dossier.getDateOuverture().plusMonths(1)
+                );
+            }
 
-            case CONDITIONS_SPECIALES:
-                // Pour les conditions spéciales, on met simplement à jour les notes contractuelles du dossier si nécessaire
+            case CONDITIONS_SPECIALES -> {
                 String notesActuelles = dossier.getNotesContractuelles() != null ? dossier.getNotesContractuelles() : "";
-                dossier.setNotesContractuelles((notesActuelles + " | Avenant (Conditions Spéciales) : " + request.motif()).trim());
+                String motif = request.motif() != null ? request.motif().trim() : "";
+                dossier.setNotesContractuelles((notesActuelles + " | Avenant (Conditions Spéciales) : " + motif).trim());
                 dossierRepository.save(dossier);
-                break;
+            }
 
-            default:
-                throw new BusinessException("Type d'avenant non pris en charge : " + request.typeAvenant());
+            default -> throw new BusinessException("Type d'avenant non pris en charge : " + request.typeAvenant());
         }
 
-        // 6. Enregistrement immuable de l'avenant pour la traçabilité juridique
         Avenant avenant = avenantMapper.toEntity(request);
         Avenant saved = avenantRepository.save(avenant);
 
@@ -176,6 +192,6 @@ public class AvenantServiceImpl implements AvenantService {
     public List<AvenantResponse> listerParDossier(UUID dossierId) {
         return avenantRepository.findByDossierId(dossierId).stream()
                 .map(avenantMapper::toResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 }

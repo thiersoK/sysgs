@@ -23,6 +23,7 @@ import cd.elshaddai.sysgs.user.entities.User;
 import cd.elshaddai.sysgs.user.repositories.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -46,11 +47,8 @@ public class DossierSouscriptionService {
     private final NumeroDossierGeneratorService numeroDossierGenerator;
     private final PaymentScheduleService paymentScheduleService;
 
-    // ➕ Dépendances financières injectées pour la régulation
     private final PaiementRepository paiementRepository;
     private final PaiementService paiementService;
-
-    //private static final Logger log = LoggerFactory.getLogger(DossierSouscriptionService.class);
 
     @Transactional
     @Auditable(action = "CREATE", entite = "DossierSouscription")
@@ -100,7 +98,7 @@ public class DossierSouscriptionService {
             );
 
             return mapToResponse(saved);
-        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+        } catch (DataIntegrityViolationException ex) {
             throw new BusinessException("Conflit : Un dossier d'acquisition existe déjà pour cette parcelle.");
         }
     }
@@ -151,7 +149,7 @@ public class DossierSouscriptionService {
         dossier.setStatus(DossierStatus.SUSPENDU);
         if (motif != null && !motif.isBlank()) {
             String noteActuelle = dossier.getNotesContractuelles() != null ? dossier.getNotesContractuelles() : "";
-            dossier.setNotesContractuelles((noteActuelle + " | Suspension: " + motif).trim());
+            dossier.setNotesContractuelles((noteActuelle + " | Suspension: " + motif.trim()).trim());
         }
 
         DossierSouscription updated = dossierRepository.save(dossier);
@@ -179,7 +177,7 @@ public class DossierSouscriptionService {
             UUID dossierId,
             String motif,
             String modeRegul,
-            UUID dossierCibleId, // <-- Nouveau paramètre optionnel ou obligatoire si TRANSFERT
+            UUID dossierCibleId,
             String currentUsername) {
 
         DossierSouscription dossier = dossierRepository.findById(dossierId)
@@ -189,7 +187,6 @@ public class DossierSouscriptionService {
             throw new BusinessException("Impossible d'annuler un dossier déjà soldé ou annulé.");
         }
 
-        // 1. Calcul du montant total déjà encaissé sur ce dossier source
         BigDecimal totalPaye = paiementRepository.sumMontantValideByDossierId(dossier.getId());
         if (totalPaye == null) {
             totalPaye = BigDecimal.ZERO;
@@ -198,41 +195,37 @@ public class DossierSouscriptionService {
         User admin = userRepository.findByUsername(currentUsername).orElse(null);
         UUID adminId = admin != null ? admin.getId() : null;
 
-        // 2. Application de la règle de contrôle interne en présence d'encaissements validés
         if (totalPaye.compareTo(BigDecimal.ZERO) > 0) {
             if (modeRegul == null || modeRegul.isBlank()) {
                 throw new BusinessException("Ce dossier possède un encaissement validé de " + totalPaye +
                         " $. Veuillez spécifier un mode de régulation : [REMBOURSEMENT] ou [TRANSFERT].");
             }
 
-            if (modeRegul.equalsIgnoreCase("REMBOURSEMENT")) {
-                // Option A : Remboursement (code existant inchangé)
+            if ("REMBOURSEMENT".equalsIgnoreCase(modeRegul.trim())) {
                 List<Paiement> paiementsValides = paiementRepository.findByDossierIdAndStatus(dossier.getId(), PaiementStatus.VALIDE);
-                for (Paiement p : paiementsValides) {
-                    if (adminId != null) {
-                        paiementService.annulerPaiement(
-                                p.getId(),
-                                "Annulation automatique suite à l'annulation du dossier : " + (motif != null ? motif : ""),
-                                adminId
-                        );
-                    } else {
-                        throw new BusinessException("Un administrateur authentifié est requis pour effectuer le remboursement.");
-                    }
+                if (!paiementsValides.isEmpty() && adminId == null) {
+                    throw new BusinessException("Un administrateur authentifié est requis pour effectuer le remboursement.");
                 }
-                log.info("Option A (Remboursement) : Paiements du dossier annulés.");
+                for (Paiement p : paiementsValides) {
+                    paiementService.annulerPaiement(
+                            p.getId(),
+                            "Annulation automatique suite à l'annulation du dossier : " + (motif != null ? motif.trim() : ""),
+                            adminId
+                    );
+                }
+                log.info("Option A (Remboursement) : Paiements du dossier {} annulés.", dossier.getNumeroDossier());
 
-            } else if (modeRegul.equalsIgnoreCase("TRANSFERT")) {
-                // ===================================================================
-                // Option B : TRANSFERT DES FONDS VERS UN AUTRE DOSSIER DU SOUSCRIPTEUR
-                // ===================================================================
+            } else if ("TRANSFERT".equalsIgnoreCase(modeRegul.trim())) {
                 if (dossierCibleId == null) {
                     throw new BusinessException("Le mode [TRANSFERT] exige de spécifier un dossier cible valide.");
+                }
+                if (dossierCibleId.equals(dossier.getId())) {
+                    throw new BusinessException("Impossible de transférer les fonds d'un dossier vers lui-même.");
                 }
 
                 DossierSouscription dossierCible = dossierRepository.findById(dossierCibleId)
                         .orElseThrow(() -> new ResourceNotFoundException("Dossier cible introuvable : " + dossierCibleId));
 
-                // 1. Contrôle d'unicité / Propriétaire
                 if (!dossierCible.getSouscripteur().getId().equals(dossier.getSouscripteur().getId())) {
                     throw new BusinessException("Le transfert de fonds ne peut s'effectuer que vers un autre dossier du même souscripteur.");
                 }
@@ -241,19 +234,13 @@ public class DossierSouscriptionService {
                     throw new BusinessException("Impossible de transférer des fonds vers un dossier cible qui est déjà annulé ou soldé.");
                 }
 
-                // 2. Récupération des paiements valides du dossier source
                 List<Paiement> paiementsValides = paiementRepository.findByDossierIdAndStatus(dossier.getId(), PaiementStatus.VALIDE);
-
                 for (Paiement p : paiementsValides) {
-                    // A. Rattachement du paiement au nouveau dossier cible
                     p.setDossier(dossierCible);
                     paiementRepository.save(p);
-
-                    // B. Ré-imputation comptable de ce paiement sur l'échéancier du dossier cible
                     paymentScheduleService.appliquerPaiementSurEcheancier(dossierCible, p);
                 }
 
-                // 3. Traçabilité dans les notes contractuelles des deux dossiers
                 String noteSource = dossier.getNotesContractuelles() != null ? dossier.getNotesContractuelles() : "";
                 dossier.setNotesContractuelles((noteSource + " | Fonds de " + totalPaye + "$ transférés vers le dossier " + dossierCible.getNumeroDossier()).trim());
 
@@ -261,23 +248,25 @@ public class DossierSouscriptionService {
                 dossierCible.setNotesContractuelles((noteCible + " | Réception de fonds en transfert du dossier annulé " + dossier.getNumeroDossier()).trim());
                 dossierRepository.save(dossierCible);
 
-                log.info("Option B (Transfert) : {} $ transférés du dossier {} vers le dossier {}.", totalPaye, dossier.getNumeroDossier(), dossierCible.getNumeroDossier());
+                log.info("Option B (Transfert) : {} $ transférés du dossier {} vers le dossier {}.",
+                        totalPaye, dossier.getNumeroDossier(), dossierCible.getNumeroDossier());
             } else {
                 throw new BusinessException("Mode de régulation inconnu. Utilisez 'REMBOURSEMENT' ou 'TRANSFERT'.");
             }
         }
 
-        // 3. Clôture du dossier source et libération de la parcelle
         dossier.setStatus(DossierStatus.ANNULE);
         if (motif != null && !motif.isBlank()) {
             String noteActuelle = dossier.getNotesContractuelles() != null ? dossier.getNotesContractuelles() : "";
-            dossier.setNotesContractuelles((noteActuelle + " | Annulation: " + motif).trim());
+            dossier.setNotesContractuelles((noteActuelle + " | Annulation: " + motif.trim()).trim());
         }
 
         Parcelle parcelle = dossier.getParcelle();
-        parcelleStateMachineService.validateTransition(parcelle.getStatus(), ParcelleStatus.DISPONIBLE);
-        parcelle.setStatus(ParcelleStatus.DISPONIBLE);
-        parcelleRepository.save(parcelle);
+        if (parcelle != null) {
+            parcelleStateMachineService.validateTransition(parcelle.getStatus(), ParcelleStatus.DISPONIBLE);
+            parcelle.setStatus(ParcelleStatus.DISPONIBLE);
+            parcelleRepository.save(parcelle);
+        }
 
         DossierSouscription updated = dossierRepository.save(dossier);
         return mapToResponse(updated);
@@ -289,8 +278,8 @@ public class DossierSouscriptionService {
                 .numeroDossier(d.getNumeroDossier())
                 .souscripteurId(d.getSouscripteur().getId())
                 .souscripteurDesignation(d.getSouscripteur().getDesignation())
-                .parcelleId(d.getParcelle().getId())
-                .parcelleMatricule(d.getParcelle().getMatricule())
+                .parcelleId(d.getParcelle() != null ? d.getParcelle().getId() : null)
+                .parcelleMatricule(d.getParcelle() != null ? d.getParcelle().getMatricule() : null)
                 .prixTotal(d.getPrixTotal())
                 .dureePrevueMois(d.getDureePrevueMois())
                 .dateOuverture(d.getDateOuverture())

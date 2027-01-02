@@ -141,7 +141,7 @@ public class DossierSouscriptionController {
     private final DossierSouscriptionService dossierService;
 
     @PostMapping
-    @PreAuthorize("hasAuthority('CREATE_SOUSCRIPTION')")
+    @PreAuthorize("hasAnyAuthority('CREATE_SOUSCRIPTION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Initier un nouveau dossier de souscription", description = "Lie un souscripteur et une parcelle disponible, calcule le montant total et initialise le dossier.")
     @ApiResponses(value = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Dossier de souscription initié avec succès"),
@@ -157,7 +157,7 @@ public class DossierSouscriptionController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('READ_SOUSCRIPTION')")
+    @PreAuthorize("hasAnyAuthority('READ_SOUSCRIPTION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Obtenir un dossier par son ID", description = "Retourne le détail complet d'un dossier de souscription à partir de son identifiant UUID.")
     public ResponseEntity<ApiResponse<DossierSouscriptionResponse>> getDossierById(
             @Parameter(description = "UUID du dossier de souscription") @PathVariable UUID id) {
@@ -166,7 +166,7 @@ public class DossierSouscriptionController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('READ_SOUSCRIPTION')")
+    @PreAuthorize("hasAnyAuthority('READ_SOUSCRIPTION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Lister tous les dossiers de souscription", description = "Retourne une liste paginée des dossiers avec options de tri.")
     public ResponseEntity<ApiResponse<PageResponse<DossierSouscriptionResponse>>> getAllDossiers(
             @ParameterObject Pageable pageable) {
@@ -175,7 +175,7 @@ public class DossierSouscriptionController {
     }
 
     @PutMapping("/{id}/validate")
-    @PreAuthorize("hasAuthority('VALIDATE_SOUSCRIPTION')")
+    @PreAuthorize("hasAnyAuthority('VALIDATE_SOUSCRIPTION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Valider un dossier de souscription", description = "Confirme le dossier et verrouille l'attribution définitive de la parcelle.")
     public ResponseEntity<ApiResponse<DossierSouscriptionResponse>> validateDossier(
             @PathVariable UUID id,
@@ -186,7 +186,7 @@ public class DossierSouscriptionController {
     }
 
     @PutMapping("/{id}/suspend")
-    @PreAuthorize("hasAuthority('SUSPEND_SOUSCRIPTION')")
+    @PreAuthorize("hasAnyAuthority('SUSPEND_SOUSCRIPTION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Suspendre un dossier de souscription", description = "Met en pause le dossier suite à un événement ou un litige avec motif optionnel.")
     public ResponseEntity<ApiResponse<DossierSouscriptionResponse>> suspendDossier(
             @PathVariable UUID id,
@@ -198,7 +198,7 @@ public class DossierSouscriptionController {
     }
 
     @PutMapping("/{id}/reactivate")
-    @PreAuthorize("hasAuthority('UPDATE_SOUSCRIPTION')")
+    @PreAuthorize("hasAnyAuthority('UPDATE_SOUSCRIPTION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Réactiver un dossier suspendu", description = "Remet un dossier suspendu au statut actif/en cours.")
     public ResponseEntity<ApiResponse<DossierSouscriptionResponse>> reactivateDossier(
             @PathVariable UUID id,
@@ -209,7 +209,7 @@ public class DossierSouscriptionController {
     }
 
     @PutMapping("/{id}/cancel")
-    @PreAuthorize("hasAuthority('CANCEL_SOUSCRIPTION')")
+    @PreAuthorize("hasAnyAuthority('CANCEL_SOUSCRIPTION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Annuler un dossier et libérer la parcelle", description = "Déclenche l'événement d'annulation, archive le dossier, remet immédiatement la parcelle au statut DISPONIBLE et gère la régulation financière (REMBOURSEMENT ou TRANSFERT) si des paiements existent.")
     public ResponseEntity<ApiResponse<DossierSouscriptionResponse>> cancelDossier(
             @PathVariable UUID id,
