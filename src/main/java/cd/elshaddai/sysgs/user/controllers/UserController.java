@@ -192,7 +192,7 @@ public class UserController {
     private final UserService userService;
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('CREATE_USER', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME')")
+    @PreAuthorize("hasAnyAuthority('CREATE_USER', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Créer un nouvel utilisateur", description = "Permet de créer un nouvel utilisateur du système avec attribution de ses rôles")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Utilisateur créé avec succès"),
@@ -230,7 +230,7 @@ public class UserController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('READ_USER', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME')")
+    @PreAuthorize("hasAnyAuthority('READ_USER', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Obtenir un utilisateur par ID", description = "Retourne le détail complet d'un utilisateur à partir de son identifiant UUID")
     public ResponseEntity<ApiResponse<UserResponse>> getUserById(@PathVariable UUID id) {
         UserResponse user = userService.getUserById(id);
@@ -238,7 +238,7 @@ public class UserController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('UPDATE_USER', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME')")
+    @PreAuthorize("hasAnyAuthority('UPDATE_USER', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Mettre à jour un utilisateur", description = "Permet de modifier les informations personnelles, le statut ou les rôles d'un utilisateur")
     public ResponseEntity<ApiResponse<UserResponse>> updateUser(
             @PathVariable UUID id,
@@ -260,7 +260,7 @@ public class UserController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('DELETE_USER', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME')")
+    @PreAuthorize("hasAnyAuthority('DELETE_USER', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Désactiver un utilisateur", description = "Passe le compte d'un utilisateur au statut INACTIF sans supprimer physiquement ses données")
     public ResponseEntity<ApiResponse<Void>> deleteUser(@PathVariable UUID id) {
         userService.deleteUser(id);
@@ -268,7 +268,7 @@ public class UserController {
     }
 
     @GetMapping("/roles")
-    @PreAuthorize("hasAnyAuthority('READ_ROLE', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME')")
+    @PreAuthorize("hasAnyAuthority('READ_ROLE', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Lister tous les rôles", description = "Retourne la liste complète des rôles et de leurs permissions associées")
     public ResponseEntity<ApiResponse<List<RoleResponse>>> getAllRoles() {
         List<RoleResponse> roles = userService.getAllRoles();
@@ -287,7 +287,7 @@ public class UserController {
     }
 
     @PatchMapping("/{id}/reset-password")
-    @PreAuthorize("hasAnyAuthority('RESET_PASSWORD', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME')")
+    @PreAuthorize("hasAnyAuthority('RESET_PASSWORD', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Réinitialiser le mot de passe d'un utilisateur", description = "Permet à un administrateur de réinitialiser le mot de passe d'un utilisateur cible")
     public ResponseEntity<ApiResponse<Void>> resetPasswordByAdmin(
             @PathVariable UUID id,

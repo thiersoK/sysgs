@@ -27,7 +27,7 @@ public class PermissionController {
     private final PermissionService permissionService;
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('CREATE_PERMISSION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME')")
+    @PreAuthorize("hasAnyAuthority('CREATE_PERMISSION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Créer une permission")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Permission créée"),
@@ -39,7 +39,7 @@ public class PermissionController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('UPDATE_PERMISSION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME')")
+    @PreAuthorize("hasAnyAuthority('UPDATE_PERMISSION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Mettre à jour une permission")
     public ResponseEntity<PermissionResponse> updatePermission(
             @PathVariable UUID id,
@@ -50,21 +50,21 @@ public class PermissionController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('READ_PERMISSION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME')")
+    @PreAuthorize("hasAnyAuthority('READ_PERMISSION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Obtenir une permission par ID")
     public ResponseEntity<PermissionResponse> getPermissionById(@PathVariable UUID id) {
         return ResponseEntity.ok(permissionService.getPermissionById(id));
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('READ_PERMISSION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME')")
+    @PreAuthorize("hasAnyAuthority('READ_PERMISSION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Lister toutes les permissions")
     public ResponseEntity<List<PermissionResponse>> getAllPermissions() {
         return ResponseEntity.ok(permissionService.getAllPermissions());
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('DELETE_PERMISSION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME')")
+    @PreAuthorize("hasAnyAuthority('DELETE_PERMISSION', 'ROLE_ADMINISTRATEUR', 'ROLE_ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR', 'ADMINISTRATEUR_SYSTEME') or hasAnyRole('ADMINISTRATEUR_SYSTEME', 'ADMINISTRATEUR')")
     @Operation(summary = "Supprimer une permission")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "No Content"),
