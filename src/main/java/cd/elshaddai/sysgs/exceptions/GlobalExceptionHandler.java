@@ -2,6 +2,7 @@ package cd.elshaddai.sysgs.exceptions;
 
 import cd.elshaddai.sysgs.exceptions.responses.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -10,11 +11,10 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-
-import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.ArrayList;
@@ -94,6 +94,32 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
     }
 
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ErrorResponse> handleConstraintViolationException(
+            final ConstraintViolationException ex,
+            final HttpServletRequest request
+    ) {
+        log.warn("Constraint violation on {}: {}", request.getRequestURI(), ex.getMessage());
+
+        final List<ErrorResponse.ValidationError> errors = ex.getConstraintViolations().stream()
+                .map(violation -> ErrorResponse.ValidationError.builder()
+                        .field(violation.getPropertyPath().toString())
+                        .code("CONSTRAINT_VIOLATION")
+                        .message(violation.getMessage())
+                        .build())
+                .toList();
+
+        final ErrorResponse errorResponse = ErrorResponse.builder()
+                .status(HttpStatus.BAD_REQUEST.value())
+                .code("VALIDATION_ERROR")
+                .message("Paramètres de requête invalides.")
+                .validationErrors(errors)
+                .path(request.getRequestURI())
+                .build();
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+    }
+
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<ErrorResponse> handleBadCredentialsException(
             final BadCredentialsException ex,
@@ -116,7 +142,8 @@ public class GlobalExceptionHandler {
             final DataIntegrityViolationException ex,
             final HttpServletRequest request
     ) {
-        log.error("Database Integrity Error on {}: {}", request.getRequestURI(), ex.getMostSpecificCause().getMessage());
+        final Throwable rootCause = ex.getMostSpecificCause();
+        log.error("Database Integrity Error on {}: {}", request.getRequestURI(), rootCause.getMessage());
 
         final ErrorResponse errorResponse = ErrorResponse.builder()
                 .status(HttpStatus.CONFLICT.value())
@@ -146,13 +173,13 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<ErrorResponse> handleNoResourceFoundException( 
+    public ResponseEntity<ErrorResponse> handleNoResourceFoundException(
             final NoResourceFoundException ex,
             final HttpServletRequest request
     ) {
         final String uri = request.getRequestURI();
-        if ("/favicon.ico".equals(uri) || "/favicon.png".equals(uri)) {
-            log.debug("Static icon not found on {}", uri);
+        if ("/".equals(uri) || "/favicon.ico".equals(uri) || "/favicon.png".equals(uri)) {
+            log.debug("Static resource not found on {}", uri);
         } else {
             log.warn("Static resource not found on {}", uri);
         }
